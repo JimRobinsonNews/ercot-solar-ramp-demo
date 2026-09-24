@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ERCOT solar ramp</title>
+<meta name="description" content="LZ_WEST real-time vs. day-ahead price and statewide solar output during the April 24, 2026 ERCOT evening solar ramp event.">
+<style>
+:root {
+  color-scheme: light;
+  --surface-1:      #fcfcfb;
+  --page:           #f9f9f7;
+  --text-primary:   #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted:     #898781;
+  --grid:           #e1e0d9;
+  --axis:           #c3c2b7;
+  --series-rt:       #2a78d6;
+  --series-da:       #eb6834;
+  --series-solar:    #eda100;
+  --series-solar-fill: rgba(237,161,0,0.14);
+  --border:         rgba(11,11,11,0.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-1:      #1a1a19;
+    --page:           #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --grid:           #2c2c2a;
+    --axis:           #383835;
+    --series-rt:       #3987e5;
+    --series-da:       #d95926;
+    --series-solar:    #c98500;
+    --series-solar-fill: rgba(201,133,0,0.16);
+    --border:         rgba(255,255,255,0.10);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-1:      #1a1a19;
+  --page:           #0d0d0d;
+  --text-primary:   #ffffff;
+  --text-secondary: #c3c2b7;
+  --text-muted:     #898781;
+  --grid:           #2c2c2a;
+  --axis:           #383835;
+  --series-rt:       #3987e5;
+  --series-da:       #d95926;
+  --series-solar:    #c98500;
+  --series-solar-fill: rgba(201,133,0,0.16);
+  --border:         rgba(255,255,255,0.10);
+}
+body {
+  margin: 0;
+  background: var(--page);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: 24px 16px;
+}
+.viz-card {
+  max-width: 820px;
+  margin: 0 auto;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+.viz-title { font-size: 18px; font-weight: 650; color: var(--text-primary); margin: 0 0 2px; }
+.viz-sub { font-size: 13px; color: var(--text-secondary); margin: 0 0 20px; }
+.viz-chartlabel { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 18px 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.legend-swatch.dash { background-image: linear-gradient(90deg, currentColor 60%, transparent 40%); background-size: 6px 3px; }
+.tooltip {
+  position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--text-primary); box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  display: none; white-space: nowrap; z-index: 5;
+}
+.tooltip .row { display: flex; justify-content: space-between; gap: 14px; }
+.tooltip .row .label { color: var(--text-secondary); }
+.axis-label { font-size: 10px; fill: var(--text-muted); font-family: system-ui, -apple-system, sans-serif; }
+.axis-line { stroke: var(--axis); stroke-width: 1; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.note { font-size: 12px; color: var(--text-secondary); margin-top: 16px; line-height: 1.5; }
+.foot { font-size: 11px; color: var(--text-muted); margin-top: 12px; }
+</style>
+</head>
+<body>
+  <div class="viz-card" id="card" style="position:relative;">
+    <p class="viz-title">ERCOT solar ramp event — West Zone, April 24, 2026</p>
+    <p class="viz-sub">LZ_WEST real-time price vs. day-ahead price, and statewide solar output, 3:00 PM – 9:45 PM CT</p>
+
+    <div class="viz-chartlabel">Price ($/MWh)</div>
+    <div class="legend">
+      <span class="legend-item"><span class="legend-swatch" style="background:var(--series-rt)"></span>Real-time (15-min, LZ_WEST)</span>
+      <span class="legend-item"><span class="legend-swatch" style="background:repeating-linear-gradient(90deg, var(--series-da) 0 5px, transparent 5px 9px)"></span>Day-ahead (hourly, LZ_WEST)</span>
+    </div>
+    <svg id="priceChart" width="100%" height="260" viewBox="0 0 780 260" style="overflow:visible"></svg>
+
+    <div class="viz-chartlabel">Statewide solar output (MW)</div>
+    <div class="legend">
+      <span class="legend-item"><span class="legend-swatch" style="background:var(--series-solar)"></span>ERCOT solar generation (5-min actual)</span>
+    </div>
+    <svg id="solarChart" width="100%" height="180" viewBox="0 0 780 180" style="overflow:visible"></svg>
+
+    <p class="note">
+      Real-time price at LZ_WEST spiked from $320/MWh to <strong>$1,130/MWh</strong> between 6:45 PM and 7:45 PM CT — an $810/MWh move in one hour — as statewide solar output collapsed from ~26,300 MW to under 2,000 MW. Day-ahead pricing only reached <strong>$306/MWh</strong> for the same hours, underforecasting the real-time scarcity by roughly 3.7x at the peak. Batteries and gas ramped hard to backfill the loss, but not fast enough to prevent the spike.
+    </p>
+    <p class="foot">Data provided by <a href="https://www.gridstatus.io/" target="_blank" rel="noopener" style="color:inherit;">Grid Status</a> — ercot_spp_real_time_15_min, ercot_spp_day_ahead_hourly, ercot_fuel_mix_instantaneous (location: LZ_WEST / ERCOT system-wide)</p>
+
+    <div class="tooltip" id="tooltip"></div>
+  </div>
+
+<script>
+(function(){
+  const rt = [{"t":"15:00","v":32.34},{"t":"15:15","v":30.19},{"t":"15:30","v":26.68},{"t":"15:45","v":42.24},{"t":"16:00","v":31.25},{"t":"16:15","v":26.70},{"t":"16:30","v":27.06},{"t":"16:45","v":32.49},{"t":"17:00","v":26.83},{"t":"17:15","v":17.25},{"t":"17:30","v":24.21},{"t":"17:45","v":25.44},{"t":"18:00","v":64.05},{"t":"18:15","v":82.33},{"t":"18:30","v":165.06},{"t":"18:45","v":320.39},{"t":"19:00","v":294.11},{"t":"19:15","v":412.94},{"t":"19:30","v":671.50},{"t":"19:45","v":1129.58},{"t":"20:00","v":987.80},{"t":"20:15","v":786.52},{"t":"20:30","v":377.94},{"t":"20:45","v":345.54}];
+  const da = [{"t":"15:00","v":38.35},{"t":"16:00","v":45.70},{"t":"17:00","v":46.77},{"t":"18:00","v":125.91},{"t":"19:00","v":250.14},{"t":"20:00","v":261.77},{"t":"21:00","v":305.68}];
+  const solarRaw = [26909.9,26259.6,26253.7,26686.0,26444.3,26816.6,26688.9,26526.9,26409.4,26410.3,26474.5,26285.0,26102.7,26459.9,26349.3,26135.8,26217.3,26308.3,26257.5,26074.2,26469.3,26299.1,26174.4,26062.0,26069.9,25490.8,26474.0,26627.1,26496.1,26303.6,26322.6,25815.8,25661.5,25756.2,24958.1,24377.0,24129.0,23339.0,21993.7,21425.1,20999.8,19521.3,18325.6,16820.3,15627.8,14442.5,12609.4,11749.0,10474.3,9098.2,7953.9,6721.1,5468.8,4403.7,3438.9,2773.3,2009.0,1486.3,991.3,667.9,419.1,241.5,108.5,34.2,7.2,2.0,0.4,0.4,0.2,0.4,0.2,0.3];
+  // solar sampled every 5 min starting 15:04:57 CT -> minute offset from 15:00
+  const solar = solarRaw.map((v,i) => ({ min: 4 + i*5, v }));
+
+  const timeToMin = t => { const [h,m] = t.split(':').map(Number); return (h-15)*60 + m; };
+  const rangeMin = 0, rangeMax = 405;
+
+  function buildChart(svgId, opts) {
+    const svg = document.getElementById(svgId);
+    const W = 780, H = svg.viewBox.baseVal.height;
+    const padL = 54, padR = 16, padT = 12, padB = 28;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const xScale = min => padL + (min - rangeMin) / (rangeMax - rangeMin) * plotW;
+    const yMax = opts.yMax, yMin = 0;
+    const yScale = v => padT + plotH - (v - yMin) / (yMax - yMin) * plotH;
+
+    let svgns = "http://www.w3.org/2000/svg";
+    function el(tag, attrs) {
+      const e = document.createElementNS(svgns, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      return e;
+    }
+
+    // gridlines + y labels
+    const yTicks = opts.yTicks;
+    yTicks.forEach(tv => {
+      const y = yScale(tv);
+      svg.appendChild(el('line', {class:'gridline', x1: padL, x2: W - padR, y1: y, y2: y}));
+      const label = el('text', {class:'axis-label', x: padL - 8, y: y + 3, 'text-anchor':'end'});
+      label.textContent = opts.yFmt(tv);
+      svg.appendChild(label);
+    });
+
+    // x ticks every hour
+    for (let m = 0; m <= rangeMax; m += 60) {
+      const x = xScale(m);
+      svg.appendChild(el('line', {class:'axis-line', x1: x, x2: x, y1: padT + plotH, y2: padT + plotH + 4}));
+      const hr = 15 + m/60;
+      const label = el('text', {class:'axis-label', x: x, y: padT + plotH + 16, 'text-anchor':'middle'});
+      const h12 = hr > 12 ? hr - 12 : hr;
+      label.textContent = h12 + (hr >= 12 ? 'PM' : 'AM');
+      svg.appendChild(label);
+    }
+    svg.appendChild(el('line', {class:'axis-line', x1: padL, x2: W - padR, y1: padT + plotH, y2: padT + plotH}));
+
+    // series
+    opts.series.forEach(s => {
+      const pts = s.data.map(d => `${xScale(d.min)},${yScale(d.v)}`).join(' ');
+      if (s.area) {
+        const areaPts = `${xScale(s.data[0].min)},${yScale(0)} ` + pts + ` ${xScale(s.data[s.data.length-1].min)},${yScale(0)}`;
+        svg.appendChild(el('polygon', {points: areaPts, fill: s.fill, stroke:'none'}));
+      }
+      const poly = el('polyline', {points: pts, fill:'none', stroke: s.color, 'stroke-width': 2, 'stroke-dasharray': s.dash || 'none', 'stroke-linejoin':'round', 'stroke-linecap':'round'});
+      svg.appendChild(poly);
+    });
+
+    // annotations (supports one or more callouts per chart)
+    (opts.annotations || []).forEach(a => {
+      const x = xScale(a.min), y = yScale(a.v);
+      svg.appendChild(el('circle', {cx:x, cy:y, r:4, fill: a.color, stroke: 'var(--surface-1)', 'stroke-width':1.5}));
+      const labelX = a.labelSide === 'left' ? Math.max(x - 8, padL + 4) : Math.min(x + 8, W - padR - 100);
+      const anchor = a.labelSide === 'left' ? 'end' : 'start';
+      const label = el('text', {x: labelX, y: y + (a.labelDy || -10), class:'axis-label', 'font-weight':'600', fill: a.color, 'text-anchor': anchor});
+      label.textContent = a.text;
+      svg.appendChild(label);
+    });
+
+    return {xScale, yScale, padT, plotH};
+  }
+
+  const priceChart = buildChart('priceChart', {
+    yMax: 1200, yTicks: [0,300,600,900,1200], yFmt: v => '$'+v,
+    series: [
+      {data: da.map(d=>({min: timeToMin(d.t), v: d.v})), color: 'var(--series-da)', dash: '5,4'},
+      {data: rt.map(d=>({min: timeToMin(d.t), v: d.v})), color: 'var(--series-rt)'}
+    ],
+    annotations: [
+      {min: timeToMin('19:45'), v: 1129.58, text: '$1,130 real-time peak', color: 'var(--series-rt)', labelDy: -10},
+      {min: timeToMin('21:00'), v: 305.68, text: '$306 day-ahead peak', color: 'var(--series-da)', labelSide: 'left', labelDy: -10}
+    ]
+  });
+
+  buildChart('solarChart', {
+    yMax: 28000, yTicks: [0,10000,20000], yFmt: v => (v/1000)+'k',
+    series: [
+      {data: solar, color: 'var(--series-solar)', area:true, fill:'var(--series-solar-fill)'}
+    ],
+    annotations: [
+      {min: 4 + 63*5, v: 1.97, text: 'Solar ~ 0 MW', color: 'var(--series-solar)', labelDy: -10}
+    ]
+  });
+
+  // synced crosshair + tooltip
+  const tooltip = document.getElementById('tooltip');
+  const card = document.getElementById('card');
+  const priceSvg = document.getElementById('priceChart');
+  const solarSvg = document.getElementById('solarChart');
+  const padL = 54, padR = 16, plotW = 780 - padL - padR;
+
+  function findNearestRT(min) {
+    let best = rt[0], bd = Infinity;
+    rt.forEach(d => { const dm = timeToMin(d.t); const diff = Math.abs(dm-min); if (diff<bd){bd=diff;best=d;} });
+    return best;
+  }
+  function findNearestDA(min) {
+    let best = da[0], bd = Infinity;
+    da.forEach(d => { const dm = timeToMin(d.t); const diff = Math.abs(dm-min); if (diff<bd){bd=diff;best=d;} });
+    return best;
+  }
+  function findNearestSolar(min) {
+    let best = solar[0], bd = Infinity;
+    solar.forEach(d => { const diff = Math.abs(d.min-min); if (diff<bd){bd=diff;best=d;} });
+    return best;
+  }
+
+  [priceSvg, solarSvg].forEach(svg => {
+    svg.addEventListener('mousemove', e => {
+      const rect = svg.getBoundingClientRect();
+      const scaleX = 780 / rect.width;
+      const localX = (e.clientX - rect.left) * scaleX;
+      const min = Math.round((localX - padL) / plotW * 405);
+      if (min < 0 || min > 405) { tooltip.style.display = 'none'; return; }
+      const rtPt = findNearestRT(min), daPt = findNearestDA(min), solarPt = findNearestSolar(min);
+      const hr = Math.floor(min/60) + 15, mm = min % 60;
+      const h12 = hr > 12 ? hr-12 : hr;
+      tooltip.innerHTML = `<div style="font-weight:600;margin-bottom:4px;">${h12}:${String(mm).padStart(2,'0')} ${hr>=12?'PM':'AM'} CT</div>` +
+        `<div class="row"><span class="label">Real-time</span><span>$${rtPt.v.toFixed(0)}/MWh</span></div>` +
+        `<div class="row"><span class="label">Day-ahead</span><span>$${daPt.v.toFixed(0)}/MWh</span></div>` +
+        `<div class="row"><span class="label">Solar</span><span>${solarPt.v.toFixed(0)} MW</span></div>`;
+      tooltip.style.display = 'block';
+      const cardRect = card.getBoundingClientRect();
+      let left = e.clientX - cardRect.left + 14;
+      let top = e.clientY - cardRect.top + 14;
+      tooltip.style.left = left + 'px';
+      tooltip.style.top = top + 'px';
+    });
+    svg.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+  });
+})();
+</script>
+</body>
+</html>
