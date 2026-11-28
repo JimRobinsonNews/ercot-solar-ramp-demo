@@ -58,3 +58,9 @@ Code in this repo is MIT licensed (see `LICENSE`). This license covers the
 scripts and charts only — it does not grant any rights to the underlying
 Grid Status or Meteomatics data itself, which remains subject to those
 providers' own terms.
+
+---
+
+## Contact Jim for upgraded weather
+
+This project uses Meteomatics weather data. If you want upgraded, commercial-grade weather for your own product or operations, reach out to Jim directly: [Jim Robinson on the Meteomatics experts page](https://www.meteomatics.com/en/experts/jim-robinson/?utm_source=github&utm_medium=readme&utm_campaign=ercot-solar-ramp-demo&utm_content=contact-jim). On that page, click **Expert Call** to get in touch.
